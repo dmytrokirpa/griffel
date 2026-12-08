@@ -82,6 +82,7 @@ export { reduceToClassNameForSlots } from './runtime/reduceToClassNameForSlots.j
 export { resolveStyleRules } from './runtime/resolveStyleRules.js';
 export { resolveResetStyleRules } from './runtime/resolveResetStyleRules.js';
 export { resolveStaticStyleRules } from './runtime/resolveStaticStyleRules.js';
+export { shorthands as cssShorthandDefinitions } from './runtime/shorthands.js';
 
 export * from './constants.js';
 

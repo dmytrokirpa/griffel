@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat: add collectEvaluatedStyles option to return evaluated style objects",
+  "packageName": "@griffel/transform",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}

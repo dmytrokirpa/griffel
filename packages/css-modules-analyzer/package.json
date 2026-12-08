@@ -1,0 +1,33 @@
+{
+  "name": "@griffel/css-modules-analyzer",
+  "version": "0.1.0",
+  "description": "Analyzes Griffel styles to find what would change when migrating to CSS Modules",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/microsoft/griffel"
+  },
+  "type": "module",
+  "main": "./src/index.mjs",
+  "types": "./src/index.d.mts",
+  "bin": {
+    "griffel-css-modules-analyzer": "./src/node/cli.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.mts",
+      "default": "./src/index.mjs"
+    },
+    "./node": {
+      "types": "./src/node/index.d.mts",
+      "default": "./src/node/index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@griffel/core": "^1.21.3",
+    "@griffel/transform": "^3.0.8",
+    "oxc-parser": "^0.142.0",
+    "oxc-resolver": "^11.24.2"
+  }
+}

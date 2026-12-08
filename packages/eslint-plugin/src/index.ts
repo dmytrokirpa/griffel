@@ -7,6 +7,7 @@ import { pseudoElementNamingRule } from './rules/pseudo-element-naming.js';
 import { stylesFileRule } from './rules/styles-file.js';
 import { noDeprecatedShorthandsRule } from './rules/no-deprecated-shorthands.js';
 import { stylesFileRule as topLevelStylesRule } from './rules/top-level-styles.js';
+import { cssModulesCompatRule } from './rules/css-modules-compat.js';
 
 const rules: Record<string, ESLintUtils.RuleModule<string, unknown[]>> = {
   'hook-naming': hookNamingRule,
@@ -16,6 +17,7 @@ const rules: Record<string, ESLintUtils.RuleModule<string, unknown[]>> = {
   'pseudo-element-naming': pseudoElementNamingRule,
   'no-deprecated-shorthands': noDeprecatedShorthandsRule,
   'top-level-styles': topLevelStylesRule,
+  'css-modules-compat': cssModulesCompatRule as unknown as ESLintUtils.RuleModule<string, unknown[]>,
 };
 
 const plugin = {
@@ -35,6 +37,17 @@ plugin.configs['recommended'] = {
     '@griffel/no-deprecated-shorthands': 'error',
     '@griffel/styles-file': 'error',
     '@griffel/top-level-styles': 'error',
+  },
+};
+
+// Rules that find what changes when Griffel styles are migrated to CSS Modules
+plugin.configs['css-modules-migration'] = {
+  plugins: {
+    '@griffel': plugin,
+  },
+  rules: {
+    '@griffel/top-level-styles': 'error',
+    '@griffel/css-modules-compat': 'error',
   },
 };
 
