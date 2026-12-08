@@ -2,7 +2,7 @@
 import * as fs from 'node:fs';
 import { parseArgs } from 'node:util';
 
-import { analyzeProject } from './analyzeProject.mjs';
+import { analyzeProject, parseSurfaces, serializeSurfaces } from './analyzeProject.mjs';
 import { formatReport } from './formatReport.mjs';
 
 const HELP = `Usage: griffel-css-modules-analyzer [options] <paths...>
@@ -16,6 +16,9 @@ Options:
   --component-hook-pattern <p>   Style hook of a component (default: use{Component}Styles_unstable)
   --exclude <regex>              Skip paths matching this regular expression
   --json <file>                  Also write the full report as JSON
+  --write-surfaces <file>        Write the styles each component applies before a parent's class
+                                 (run on the component library, load in apps with --surfaces)
+  --surfaces <file>              Load component surfaces written by --write-surfaces (repeatable)
   --max-findings <n>             Findings listed in the text report (default: 50)
   --fail-on-error                Exit with code 1 when errors are found
   -h, --help                     Show this help
@@ -31,6 +34,8 @@ function main() {
       'component-hook-pattern': { type: 'string' },
       exclude: { type: 'string' },
       json: { type: 'string' },
+      'write-surfaces': { type: 'string' },
+      surfaces: { type: 'string', multiple: true },
       'max-findings': { type: 'string', default: '50' },
       'fail-on-error': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
@@ -53,6 +58,7 @@ function main() {
     importSources: values['import-source'],
     componentHookPattern: values['component-hook-pattern'],
     exclude: values.exclude ? new RegExp(values.exclude) : undefined,
+    surfaces: (values.surfaces ?? []).map(file => parseSurfaces(fs.readFileSync(file, 'utf8'), file)),
     onFile: (_file, index, total) => {
       if (process.stderr.isTTY && index % 50 === 0) {
         process.stderr.write(`\rAnalyzing ${index}/${total}…`);
@@ -66,6 +72,10 @@ function main() {
 
   if (values.json) {
     fs.writeFileSync(values.json, JSON.stringify(report, null, 2));
+  }
+
+  if (values['write-surfaces']) {
+    fs.writeFileSync(values['write-surfaces'], serializeSurfaces(report.surfaces));
   }
 
   process.stdout.write(

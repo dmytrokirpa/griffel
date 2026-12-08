@@ -4,7 +4,7 @@ import { parseSync } from 'oxc-parser';
 import { ResolverFactory } from 'oxc-resolver';
 import { transformSync, type TransformResolver } from '@griffel/transform';
 
-import { analyzeFile, type Finding, type OrderingStrategy, type OverrideSurface } from '../analyzeFile.mjs';
+import { analyzeFile, type Finding, type OrderingStrategy } from '../analyzeFile.mjs';
 import { compareRules } from '../compareRules.mjs';
 import { extractFromAst, DEFAULT_IMPORT_SOURCES, type AnyNode } from '../extractFromAst.mjs';
 import { flattenStyles } from '../flattenStyles.mjs';
@@ -24,7 +24,18 @@ export type AnalyzeProjectOptions = {
   componentHookPattern?: string;
   /** Paths matching this pattern are skipped. */
   exclude?: RegExp;
+  /**
+   * Component surfaces exported by an earlier run (see `report.surfaces` and `serializeSurfaces()`), e.g. from the
+   * component library. They are used for components whose styles are not part of `paths`.
+   */
+  surfaces?: SurfacesFile[];
   onFile?: (filename: string, index: number, total: number) => void;
+};
+
+/** Styles a component applies before a parent's class, by hook and slot. Written with `--write-surfaces`. */
+export type SurfacesFile = {
+  version: 1;
+  surfaces: Record<string, Record<string, AtomicRule[]>>;
 };
 
 export type ReportedFinding = Omit<Finding, 'node'> & { file: string; line: number; column: number };
@@ -33,6 +44,8 @@ export type CrossComponentExample = {
   parentFile: string;
   line: number;
   component: string;
+  /** `root` for `className`, otherwise the slot prop, e.g. `icon` for `icon={{ className }}`. */
+  slot: string;
   parentRule: string;
   componentRule: string;
   griffelWinner: 'component' | 'parent' | 'insertion order';
@@ -73,6 +86,8 @@ export type ProjectReport = {
     byComponent: { component: string; usages: number; layerDivergent: number; orderDependent: number }[];
     examples: CrossComponentExample[];
   };
+  /** Override surfaces of components defined in `paths`, ready to be written with `serializeSurfaces()`. */
+  surfaces: SurfacesFile;
 };
 
 const SOURCE_EXTENSIONS = /\.(m|c)?(t|j)sx?$/;
@@ -152,6 +167,50 @@ function createLocator(sourceText: string) {
   };
 }
 
+function ruleId(rule: AtomicRule): string {
+  return [rule.key, rule.value, rule.selector, JSON.stringify(rule.atRules), rule.reset].join('\u0000');
+}
+
+function addSurfaceRules(target: SurfacesFile, functionName: string, slot: string, rules: AtomicRule[]): void {
+  const slots = (target.surfaces[functionName] ??= {});
+  const existing = (slots[slot] ??= []);
+  const seen = new Set(existing.map(ruleId));
+
+  for (const rule of rules) {
+    const id = ruleId(rule);
+
+    if (!seen.has(id)) {
+      seen.add(id);
+      existing.push(rule);
+    }
+  }
+}
+
+/** Validates a surfaces file read from disk. */
+export function parseSurfaces(json: string, source = 'surfaces file'): SurfacesFile {
+  const data = JSON.parse(json) as Partial<SurfacesFile>;
+
+  if (data?.version !== 1 || typeof data.surfaces !== 'object' || data.surfaces === null) {
+    throw new Error(`${source}: expected { "version": 1, "surfaces": { … } }`);
+  }
+
+  return data as SurfacesFile;
+}
+
+export function serializeSurfaces(surfaces: SurfacesFile): string {
+  const sorted: SurfacesFile = { version: 1, surfaces: {} };
+
+  for (const functionName of Object.keys(surfaces.surfaces).sort()) {
+    sorted.surfaces[functionName] = {};
+
+    for (const slot of Object.keys(surfaces.surfaces[functionName]).sort()) {
+      sorted.surfaces[functionName][slot] = surfaces.surfaces[functionName][slot];
+    }
+  }
+
+  return JSON.stringify(sorted, null, 2) + '\n';
+}
+
 function describeRule(rule: AtomicRule): string {
   const conditions = [rule.selector, rule.atRules.media && `@media ${rule.atRules.media}`].filter(Boolean).join(' ');
 
@@ -222,9 +281,19 @@ export function analyzeProject(options: AnalyzeProjectOptions): ProjectReport {
       byComponent: [],
       examples: [],
     },
+    surfaces: { version: 1, surfaces: {} },
   };
 
-  const surfaces = new Map<string, OverrideSurface[]>();
+  // Surfaces from the analyzed files win over imported ones: they are the current source.
+  const imported: SurfacesFile = { version: 1, surfaces: {} };
+
+  for (const file of options.surfaces ?? []) {
+    for (const [functionName, slots] of Object.entries(file.surfaces)) {
+      for (const [slot, rules] of Object.entries(slots)) {
+        addSurfaceRules(imported, functionName, slot, rules);
+      }
+    }
+  }
   const usages: { file: string; usage: ClassNameUsage; rules: AtomicRule[]; line: number }[] = [];
 
   files.forEach((filename, index) => {
@@ -285,7 +354,7 @@ export function analyzeProject(options: AnalyzeProjectOptions): ProjectReport {
     }
 
     for (const surface of analysis.surfaces) {
-      surfaces.set(surface.functionName, [...(surfaces.get(surface.functionName) ?? []), surface]);
+      addSurfaceRules(report.surfaces, surface.functionName, surface.slot, surface.rules);
     }
 
     for (const usage of model.classNameUsages) {
@@ -304,9 +373,10 @@ export function analyzeProject(options: AnalyzeProjectOptions): ProjectReport {
 
     const componentName = usage.component.split('.').pop()!;
     const hookName = componentHookPattern.replace('{Component}', componentName);
-    const componentSurfaces = (surfaces.get(hookName) ?? []).filter(surface => surface.slot === 'root');
+    const componentRules =
+      report.surfaces.surfaces[hookName]?.[usage.slot] ?? imported.surfaces[hookName]?.[usage.slot];
 
-    if (componentSurfaces.length === 0) {
+    if (!componentRules) {
       continue;
     }
 
@@ -314,8 +384,6 @@ export function analyzeProject(options: AnalyzeProjectOptions): ProjectReport {
 
     const stats = byComponent.get(usage.component) ?? { usages: 0, layerDivergent: 0, orderDependent: 0 };
     stats.usages++;
-
-    const componentRules = componentSurfaces.flatMap(surface => surface.rules);
 
     for (const componentRule of componentRules) {
       for (const parentRule of rules) {
@@ -339,6 +407,7 @@ export function analyzeProject(options: AnalyzeProjectOptions): ProjectReport {
               parentFile: file,
               line,
               component: usage.component,
+              slot: usage.slot,
               parentRule: describeRule(parentRule),
               componentRule: describeRule(componentRule),
               griffelWinner: conflict.winner === 'earlier' ? 'component' : 'insertion order',

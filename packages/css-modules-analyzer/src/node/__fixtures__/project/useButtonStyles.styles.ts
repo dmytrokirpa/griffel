@@ -18,14 +18,20 @@ const useRootStyles = makeStyles({
   },
 });
 
+const useIconStyles = makeStyles({
+  base: { color: 'red', ':hover': { color: 'blue' } },
+});
+
 export const useButtonStyles_unstable = (state: {
   appearance: 'primary' | undefined;
   size: 'small' | 'large';
   disabled: boolean;
   root: { className?: string };
+  icon?: { className?: string };
 }) => {
   const rootBaseClassName = useRootBaseClassName();
   const rootStyles = useRootStyles();
+  const iconStyles = useIconStyles();
 
   state.root.className = mergeClasses(
     'fui-Button',
@@ -35,4 +41,8 @@ export const useButtonStyles_unstable = (state: {
     state.disabled && rootStyles.disabled,
     state.root.className,
   );
+
+  if (state.icon) {
+    state.icon.className = mergeClasses(iconStyles.base, state.icon.className);
+  }
 };

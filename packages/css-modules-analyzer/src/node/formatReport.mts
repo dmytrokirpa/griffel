@@ -91,7 +91,7 @@ export function formatReport(report: ProjectReport, options: { cwd: string; maxF
 
     for (const example of crossComponent.examples.slice(0, maxFindings)) {
       lines.push(
-        `  ${relative(example.parentFile)}:${example.line} <${example.component}> parent "${example.parentRule}" vs ` +
+        `  ${relative(example.parentFile)}:${example.line} <${example.component}${example.slot === 'root' ? '' : ` ${example.slot}`}> parent "${example.parentRule}" vs ` +
           `component "${example.componentRule}": Griffel → ${example.griffelWinner} (${example.reason}), ` +
           'layers → parent',
       );

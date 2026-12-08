@@ -86,6 +86,8 @@ export type MergeCall = {
 export type ClassNameUsage = {
   /** JSX element name, e.g. `Button` or `Menu.Item`. */
   component: string;
+  /** Component slot that receives the class: `root` for `className`, `icon` for `icon={{ className }}`. */
+  slot: string;
   candidates: SlotRef[];
   node: unknown;
 };

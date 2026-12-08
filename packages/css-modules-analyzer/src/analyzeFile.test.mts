@@ -90,6 +90,31 @@ describe('extractFromAst', () => {
 
     expect(model.classNameUsages.map(usage => usage.component)).toEqual(['Button']);
   });
+
+  it('collects className of slot props', () => {
+    const { model } = analyze(`
+      import { makeStyles, mergeClasses } from '@griffel/react';
+      import { Button } from '@fluentui/react-components';
+
+      const useStyles = makeStyles({ root: { color: 'red' }, icon: { color: 'blue' }, other: { color: 'pink' } });
+
+      export const Foo = () => {
+        const styles = useStyles();
+        return (
+          <Button
+            className={styles.root}
+            icon={{ className: mergeClasses(styles.icon, styles.other), children: null }}
+            content={{ [key]: styles.other }}
+          />
+        );
+      };
+    `);
+
+    expect(
+      model.classNameUsages.map(usage => `${usage.component}.${usage.slot}: ${usage.candidates.map(c => c.slot)}`),
+    ).toEqual(['Button.root: root', 'Button.icon: icon,other']);
+    expect(model.merges).toHaveLength(1);
+  });
 });
 
 describe('analyzeFile', () => {

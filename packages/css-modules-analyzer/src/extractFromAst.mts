@@ -547,7 +547,7 @@ export function extractFromAst(program: AnyNode, options: ExtractOptions): FileM
     return null;
   }
 
-  const pendingUsages: { component: string; args: MergeArgument[]; node: AnyNode }[] = [];
+  const pendingUsages: { component: string; slot: string; args: MergeArgument[]; node: AnyNode }[] = [];
 
   function visit(node: AnyNode, parent: AnyNode | null) {
     const isFunction = FUNCTION_TYPES.has(node.type);
@@ -587,20 +587,46 @@ export function extractFromAst(program: AnyNode, options: ExtractOptions): FileM
 
       if (component) {
         for (const attribute of node.attributes as AnyNode[]) {
-          if (
-            attribute.type === 'JSXAttribute' &&
-            attribute.name.name === 'className' &&
-            attribute.value?.type === 'JSXExpressionContainer'
-          ) {
-            const expression = unwrap(attribute.value.expression);
-            const args = resolveArgument(expression);
+          if (attribute.type !== 'JSXAttribute' || attribute.value?.type !== 'JSXExpressionContainer') {
+            continue;
+          }
 
-            // A mergeClasses() call in className is visited (and recorded) as a merge of its own
-            nestedMerges.delete(expression);
+          const attributeName = attribute.name.type === 'JSXIdentifier' ? attribute.name.name : null;
+          const value = unwrap(attribute.value.expression);
+          let slot: string | null = null;
+          let expression: AnyNode | null = null;
 
-            if (args.some(arg => arg.kind === 'slots')) {
-              pendingUsages.push({ component, args, node: attribute });
+          if (attributeName === 'className') {
+            // <Button className={…} />
+            slot = 'root';
+            expression = value;
+          } else if (attributeName && value.type === 'ObjectExpression') {
+            // Fluent slot props: <Button icon={{ className: … }} />
+            const classNameProperty = (value.properties as AnyNode[]).find(
+              property =>
+                property.type === 'Property' &&
+                !property.computed &&
+                property.key.type === 'Identifier' &&
+                property.key.name === 'className',
+            );
+
+            if (classNameProperty) {
+              slot = attributeName;
+              expression = unwrap(classNameProperty.value);
             }
+          }
+
+          if (slot === null || expression === null) {
+            continue;
+          }
+
+          const args = resolveArgument(expression);
+
+          // A mergeClasses() call in className is visited (and recorded) as a merge of its own
+          nestedMerges.delete(expression);
+
+          if (args.some(arg => arg.kind === 'slots')) {
+            pendingUsages.push({ component, slot, args, node: attribute });
           }
         }
       }
@@ -657,6 +683,7 @@ export function extractFromAst(program: AnyNode, options: ExtractOptions): FileM
   for (const usage of pendingUsages) {
     classNameUsages.push({
       component: usage.component,
+      slot: usage.slot,
       candidates: usage.args.map(narrow).flatMap(arg => (arg.kind === 'slots' ? arg.candidates : [])),
       node: usage.node,
     });
