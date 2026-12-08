@@ -9,6 +9,7 @@
     "url": "https://github.com/microsoft/griffel"
   },
   "dependencies": {
+    "@griffel/css-modules-analyzer": "^0.1.0",
     "@typescript-eslint/utils": "^8.65.0",
     "csstype": "^3.2.3",
     "tslib": "^2.1.0"

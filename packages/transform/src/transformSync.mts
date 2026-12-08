@@ -54,6 +54,20 @@ export type TransformOptions = {
    * @default false
    */
   collectPerfIssues?: boolean;
+
+  /**
+   * Returns the evaluated (static) style objects of every style call in the result, for tooling that needs to
+   * inspect styles before they are compiled to CSS.
+   * @default false
+   */
+  collectEvaluatedStyles?: boolean;
+};
+
+export type EvaluatedStyleCall = {
+  /** Name of the variable the style call is assigned to, e.g. `useStyles`. */
+  declaratorId: string;
+  functionKind: FunctionKinds;
+  styles: unknown;
 };
 
 export type TransformResult = {
@@ -63,6 +77,7 @@ export type TransformResult = {
   usedVMForEvaluation: boolean;
   perfIssues?: TransformPerfIssue[];
   metadata?: TransformMetadata;
+  evaluatedStyles?: EvaluatedStyleCall[];
 };
 
 type FunctionKinds = 'makeStyles' | 'makeResetStyles' | 'makeStaticStyles';
@@ -126,6 +141,7 @@ export function transformSync(sourceCode: string, options: TransformOptions): Tr
     resolveModule,
     classNameHashSalt = '',
     generateMetadata = false,
+    collectEvaluatedStyles = false,
     importsToTransform = ['@griffel/core', '@griffel/react', '@fluentui/react-components'],
     functionsToTransform = ['makeStyles', 'makeResetStyles', 'makeStaticStyles'],
     evaluationRules = [{ action: perfIssues ? wrapWithPerfIssues(shakerEvaluator, perfIssues) : shakerEvaluator }],
@@ -291,6 +307,14 @@ export function transformSync(sourceCode: string, options: TransformOptions): Tr
     astEvaluationPlugins,
   );
 
+  const evaluatedStyles: EvaluatedStyleCall[] | undefined = collectEvaluatedStyles
+    ? styleCalls.map((styleCall, index) => ({
+        declaratorId: styleCall.declaratorId,
+        functionKind: styleCall.functionKind,
+        styles: evaluationResults[index],
+      }))
+    : undefined;
+
   for (let i = styleCalls.length - 1; i >= 0; i--) {
     const styleCall = styleCalls[i];
     const evaluationResult = evaluationResults[i];
@@ -381,6 +405,7 @@ export function transformSync(sourceCode: string, options: TransformOptions): Tr
     usedProcessing: true,
     usedVMForEvaluation,
     perfIssues,
+    ...(evaluatedStyles && { evaluatedStyles }),
     ...(generateMetadata && {
       metadata: generateTransformMetadata({
         source: sourceCode,

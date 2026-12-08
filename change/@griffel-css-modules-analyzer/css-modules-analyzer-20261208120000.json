@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat: add analyzer and CLI that find what changes when migrating Griffel styles to CSS Modules",
+  "packageName": "@griffel/css-modules-analyzer",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}

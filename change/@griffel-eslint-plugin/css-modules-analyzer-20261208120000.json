@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat: add css-modules-compat rule and css-modules-migration config",
+  "packageName": "@griffel/eslint-plugin",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}

@@ -1,0 +1,51 @@
+{
+  "name": "@griffel/css-modules-analyzer",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/css-modules-analyzer/src",
+  "projectType": "library",
+  "tags": [],
+  "targets": {
+    "lint": {
+      "executor": "@nx/eslint:lint",
+      "outputs": ["{options.outputFile}"]
+    },
+    "build": {
+      "executor": "@nx/js:tsc",
+      "outputs": ["{options.outputPath}"],
+      "options": {
+        "outputPath": "dist/packages/css-modules-analyzer",
+        "tsConfig": "packages/css-modules-analyzer/tsconfig.lib.json",
+        "skipTypeField": true,
+        "packageJson": "packages/css-modules-analyzer/package.json",
+        "main": "packages/css-modules-analyzer/src/index.mts",
+        "assets": [
+          "packages/css-modules-analyzer/README.md",
+          {
+            "glob": "LICENSE.md",
+            "input": ".",
+            "output": "."
+          }
+        ]
+      }
+    },
+    "type-check": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "packages/css-modules-analyzer",
+        "commands": [
+          {
+            "command": "tsc -b --pretty"
+          }
+        ]
+      },
+      "outputs": []
+    },
+    "test": {
+      "executor": "@nx/vitest:test",
+      "outputs": ["{options.reportsDirectory}"],
+      "options": {
+        "reportsDirectory": "{projectRoot}/../../coverage/packages/css-modules-analyzer"
+      }
+    }
+  }
+}
